@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Worth It</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <style>
   :root{
     --ink:#1c1b19;
@@ -88,6 +89,29 @@
 
   .reset-link{display:block;text-align:center;margin-top:24px;font-size:0.8rem;color:var(--muted);text-decoration:underline;cursor:pointer;}
   .err{color:var(--rust);font-size:0.82rem;margin-top:8px;display:none;}
+
+  .divider{display:flex;align-items:center;gap:10px;margin:18px 0 14px;color:var(--muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;font-family:'Courier New',monospace;}
+  .divider::before, .divider::after{content:'';flex:1;height:1px;background:var(--line);}
+  .upload-zone{
+    border:1.5px dashed var(--line);border-radius:8px;padding:26px 16px;text-align:center;
+    background:#fff;cursor:pointer;margin-bottom:8px;
+    display:block;
+    -webkit-tap-highlight-color:transparent;
+    transition:background 0.15s ease, border-color 0.15s ease;
+  }
+  .upload-zone:active{background:#f3ead2;border-color:var(--gold);}
+  .upload-zone:hover{border-color:var(--gold);}
+  .upload-zone .ico{font-size:2rem;display:block;margin-bottom:8px;}
+  .upload-zone .main{font-size:0.95rem;font-weight:600;}
+  .upload-zone .sub{font-size:0.78rem;color:var(--muted);margin-top:4px;line-height:1.4;}
+  input[type=file]{display:none;}
+  .privacy-note{font-size:0.76rem;color:var(--muted);text-align:center;margin-top:6px;font-style:italic;}
+
+  .review-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:0.92rem;}
+  .review-row input[type=number]{width:100px;padding:6px 8px;font-size:0.92rem;}
+  .review-row .rlabel{display:flex;flex-direction:column;}
+  .review-row .rsub{font-size:0.74rem;color:var(--muted);}
+  .scan-status{font-size:0.85rem;color:var(--muted);text-align:center;padding:10px 0;}
 </style>
 </head>
 <body>
@@ -123,7 +147,19 @@
   <div id="step-expenses" class="card hidden">
     <div class="stepper"><div class="active"></div><div class="active"></div><div></div></div>
     <h2 class="sec">Your fixed monthly costs</h2>
-    <p class="sec-sub">Leave anything that doesn't apply to you blank — it'll count as $0.</p>
+    <p class="sec-sub">Fill these in yourself, or upload a bank statement and I'll find them for you.</p>
+
+    <label class="upload-zone" for="statementFile">
+      <span class="ico">📄</span>
+      <span class="main">Upload bank statement (CSV)</span>
+      <span class="sub">Most banks let you export this from online banking — "Download transactions" or "Export CSV"</span>
+    </label>
+    <input type="file" id="statementFile" accept=".csv" onchange="handleStatementUpload(event)">
+    <p class="privacy-note">Processed in your browser only — nothing is uploaded anywhere.</p>
+    <div id="scanStatus" class="scan-status hidden"></div>
+
+    <div class="divider">or enter manually</div>
+
     <div class="row">
       <div class="field"><span class="label">Rent / mortgage</span><input type="number" id="rent" placeholder="0"></div>
       <div class="field"><span class="label">Electric bill</span><input type="number" id="electric" placeholder="0"></div>
@@ -155,6 +191,11 @@
         <span class="label">Price ($)</span>
         <input type="number" id="itemPrice" placeholder="e.g. 120">
       </div>
+      <div class="field hidden" id="timeframeField">
+        <span class="label">How many months will you save for / pay this off over?</span>
+        <input type="number" id="itemMonths" placeholder="e.g. 3 (leave blank if paying now, in full)">
+        <p class="hint">A trip, car, or big purchase you plan and save for isn't the same as spending it all from one paycheck. Tell me the real timeline and I'll judge it fairly.</p>
+      </div>
       <button onclick="checkItem()">Should I buy it?</button>
     </div>
 
@@ -173,12 +214,12 @@ const CATEGORIES = [
   {id:'coffee', label:'Coffee', emoji:'☕', recurring:true},
   {id:'food', label:'Food / Dinner out', emoji:'🍽️', recurring:true},
   {id:'subscription', label:'Subscription', emoji:'🔁', recurring:true},
-  {id:'tech', label:'Tech', emoji:'📱', recurring:false},
-  {id:'car', label:'Car', emoji:'🚗', recurring:false},
-  {id:'fashion', label:'Perfume / Fashion', emoji:'👜', recurring:false},
-  {id:'travel', label:'Travel', emoji:'✈️', recurring:false},
-  {id:'home', label:'Home', emoji:'🏠', recurring:false},
-  {id:'other', label:'Other', emoji:'🛍️', recurring:false},
+  {id:'tech', label:'Tech', emoji:'📱', recurring:false, plannable:true},
+  {id:'car', label:'Car', emoji:'🚗', recurring:false, plannable:true},
+  {id:'fashion', label:'Perfume / Fashion', emoji:'👜', recurring:false, plannable:false},
+  {id:'travel', label:'Travel', emoji:'✈️', recurring:false, plannable:true},
+  {id:'home', label:'Home', emoji:'🏠', recurring:false, plannable:true},
+  {id:'other', label:'Other', emoji:'🛍️', recurring:false, plannable:true},
 ];
 
 async function init(){
@@ -215,6 +256,8 @@ function selectCategory(id){
   CATEGORIES.forEach(c=>{
     document.getElementById('cat-'+c.id).classList.toggle('selected', c.id===id);
   });
+  const cat = CATEGORIES.find(c=>c.id===id);
+  document.getElementById('timeframeField').classList.toggle('hidden', !cat.plannable);
 }
 
 function goToStep(n){
@@ -240,6 +283,121 @@ function goToStep(n){
       document.getElementById('otherExp').value = profile.otherExp;
     }
   }
+}
+
+const CATEGORY_KEYWORDS = {
+  rent: ['rent','landlord','property mgmt','realty','apartments','leasing'],
+  electric: ['electric','power co','utility','utilities','energy company'],
+  phone: ['verizon','at&t','att ','t-mobile','tmobile','sprint','vodafone','etisalat','du telecom','mobile bill'],
+  carLoan: ['auto loan','car loan','car payment','auto finance','vehicle finance'],
+  otherLoan: ['loan payment','student loan','personal loan','installment','financing'],
+  otherExp: ['netflix','spotify','subscription','prime','hulu','disney+','gym','insurance','grocery','supermarket','market']
+};
+
+function categorizeDescription(desc){
+  const d = desc.toLowerCase();
+  for(const [cat, words] of Object.entries(CATEGORY_KEYWORDS)){
+    if(words.some(w => d.includes(w))) return cat;
+  }
+  return null;
+}
+
+function findColumn(headers, candidates){
+  const lower = headers.map(h => h.toLowerCase().trim());
+  for(const c of candidates){
+    const idx = lower.findIndex(h => h.includes(c));
+    if(idx !== -1) return headers[idx];
+  }
+  return null;
+}
+
+function handleStatementUpload(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const statusEl = document.getElementById('scanStatus');
+  statusEl.classList.remove('hidden');
+  statusEl.textContent = 'Reading your statement…';
+
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: function(results){
+      try{
+        processStatementRows(results.data, results.meta.fields, statusEl);
+      }catch(e){
+        console.error(e);
+        statusEl.textContent = "Couldn't read that file. Try exporting a plain CSV from your bank, or just fill the fields in manually below.";
+      }
+    },
+    error: function(){
+      statusEl.textContent = "Couldn't read that file. Try a CSV export instead.";
+    }
+  });
+}
+
+function processStatementRows(rows, headers, statusEl){
+  if(!rows.length || !headers){
+    statusEl.textContent = "That file looked empty. Try a different export, or fill in the fields manually.";
+    return;
+  }
+  const dateCol = findColumn(headers, ['date']);
+  const descCol = findColumn(headers, ['description','memo','narrative','details','payee']);
+  const amountCol = findColumn(headers, ['amount']);
+  const debitCol = findColumn(headers, ['debit','withdrawal']);
+  const creditCol = findColumn(headers, ['credit','deposit']);
+
+  if(!descCol || (!amountCol && !debitCol)){
+    statusEl.textContent = "Couldn't recognize the columns in this file. Different banks format CSVs differently — you can fill the fields in manually below instead.";
+    return;
+  }
+
+  const sums = {rent:0, electric:0, phone:0, carLoan:0, otherLoan:0, otherExp:0};
+  const dates = [];
+  let matchedCount = 0;
+
+  rows.forEach(row => {
+    const desc = row[descCol] || '';
+    let amt = 0;
+    if(amountCol){
+      amt = parseFloat((row[amountCol]||'0').toString().replace(/[^0-9.\-]/g,'')) || 0;
+    } else if(debitCol){
+      amt = -Math.abs(parseFloat((row[debitCol]||'0').toString().replace(/[^0-9.\-]/g,'')) || 0);
+      if(creditCol && row[creditCol]){
+        amt += Math.abs(parseFloat((row[creditCol]||'0').toString().replace(/[^0-9.\-]/g,'')) || 0);
+      }
+    }
+    if(amt >= 0) return;
+    const cat = categorizeDescription(desc);
+    if(cat){
+      sums[cat] += Math.abs(amt);
+      matchedCount++;
+    }
+    if(dateCol && row[dateCol]){
+      const d = new Date(row[dateCol]);
+      if(!isNaN(d)) dates.push(d);
+    }
+  });
+
+  let months = 1;
+  if(dates.length >= 2){
+    dates.sort((a,b)=>a-b);
+    const spanDays = (dates[dates.length-1] - dates[0]) / (1000*60*60*24);
+    months = Math.max(1, Math.round(spanDays/30));
+  }
+
+  if(matchedCount === 0){
+    statusEl.textContent = "Read the file, but couldn't confidently match any recurring bills from the descriptions. Fill in the fields manually below — or double check this is a CSV of transactions.";
+    return;
+  }
+
+  document.getElementById('rent').value = (sums.rent/months).toFixed(0);
+  document.getElementById('electric').value = (sums.electric/months).toFixed(0);
+  document.getElementById('phone').value = (sums.phone/months).toFixed(0);
+  document.getElementById('carLoan').value = (sums.carLoan/months).toFixed(0);
+  document.getElementById('otherLoan').value = (sums.otherLoan/months).toFixed(0);
+  document.getElementById('otherExp').value = (sums.otherExp/months).toFixed(0);
+
+  statusEl.textContent = `Found ${matchedCount} matching transactions across ~${months} month${months>1?'s':''} of statement data — fields below are pre-filled. Review and adjust anything that looks off before continuing.`;
 }
 
 async function finishOnboarding(){
@@ -300,17 +458,18 @@ function categoryThresholds(cat){
   return {noticeAt: 5, thinkAt: 15};
 }
 
-function classify(price, leftover, cat){
-  const pct = (price/leftover)*100;
+function classify(price, leftover, cat, months){
+  const monthlyChunk = price / months;
+  const pct = (monthlyChunk/leftover)*100;
   const t = categoryThresholds(cat);
   const priorCount = countThisMonth(cat.id);
 
   if(cat.recurring && priorCount >= 4){
-    return {verdict:'think', pct, reason:'frequency'};
+    return {verdict:'think', pct, reason:'frequency', monthlyChunk};
   }
-  if(pct >= t.thinkAt) return {verdict:'think', pct, reason:'amount'};
-  if(pct >= t.noticeAt) return {verdict:'notice', pct, reason:'amount'};
-  return {verdict:'go', pct, reason:'amount'};
+  if(pct >= t.thinkAt) return {verdict:'think', pct, reason:'amount', monthlyChunk};
+  if(pct >= t.noticeAt) return {verdict:'notice', pct, reason:'amount', monthlyChunk};
+  return {verdict:'go', pct, reason:'amount', monthlyChunk};
 }
 
 function formatMinutes(m){
@@ -324,11 +483,14 @@ function ordinal(n){
   if(n===1) return 'st'; if(n===2) return 'nd'; if(n===3) return 'rd'; return 'th';
 }
 
-function buildQuestions(name, price, pct, minutesWorked, cat, priorCount){
+function buildQuestions(name, price, pct, minutesWorked, cat, priorCount, months, monthlyChunk){
   const timeStr = formatMinutes(minutesWorked);
+  const lumpOrSpread = months > 1
+    ? `That's about <strong>$${monthlyChunk.toFixed(0)}/month</strong> for ${months} months — <strong>${pct.toFixed(0)}%</strong> of a typical month's free budget each time. What would you have to skip or delay to keep that up for ${months} months straight?`
+    : `That's <strong>${pct.toFixed(0)}%</strong> of this month's free budget in one purchase. What would you have to skip or delay to cover it?`;
   const qs = [
-    `That's <strong>${pct.toFixed(0)}%</strong> of this month's free budget in one purchase. What would you have to skip or delay to cover it?`,
-    `You'll have worked roughly <strong>${timeStr}</strong> to pay for this. Looking back at this week, was it worth that trade?`,
+    lumpOrSpread,
+    `You'll have worked roughly <strong>${timeStr}</strong> in total to pay for this. Looking at how that time is spent day to day, is this worth that trade?`,
   ];
   if(cat.recurring && priorCount >= 4){
     qs[0] = `This is your <strong>${priorCount+1}${ordinal(priorCount+1)}</strong> "${cat.label.toLowerCase()}" purchase this month. Individually small, but it's adding up — what's the running total telling you?`;
@@ -349,12 +511,17 @@ async function checkItem(){
     alert('Enter a price greater than 0.');
     return;
   }
+  let months = 1;
+  if(cat.plannable){
+    const m = parseFloat(document.getElementById('itemMonths').value);
+    if(m && m > 0) months = m;
+  }
 
   const leftover = leftoverBudget();
   const wage = hourlyWage();
   const minutesWorked = (price/wage) * 60;
   const priorCount = countThisMonth(cat.id);
-  const c = classify(price, leftover, cat);
+  const c = classify(price, leftover, cat, months);
 
   let label, headline;
   if(c.verdict==='go'){ label='go ahead'; headline = `Buy it — no need to overthink this one.`; }
@@ -365,13 +532,14 @@ async function checkItem(){
     <div class="verdict-label">${label}</div>
     <div class="verdict-headline">${headline}</div>
     <div class="metric"><span>Item</span><span class="v">${name} — $${price.toFixed(2)}</span></div>
+    ${months > 1 ? `<div class="metric"><span>Spread over</span><span class="v">${months} months · $${c.monthlyChunk.toFixed(0)}/mo</span></div>` : ''}
     <div class="metric"><span>Time worked to afford it</span><span class="v">${formatMinutes(minutesWorked)}</span></div>
-    <div class="metric"><span>Share of this month's free budget</span><span class="v">${c.pct.toFixed(1)}%</span></div>
+    <div class="metric"><span>Share of a typical month's free budget</span><span class="v">${c.pct.toFixed(1)}%</span></div>
     ${cat.recurring ? `<div class="metric"><span>${cat.label} purchases this month</span><span class="v">${priorCount+1}</span></div>` : ''}
   </div>`;
 
   if(c.verdict==='think'){
-    const qs = buildQuestions(name, price, c.pct, minutesWorked, cat, priorCount);
+    const qs = buildQuestions(name, price, c.pct, minutesWorked, cat, priorCount, months, c.monthlyChunk);
     html += `<div class="questions">`;
     qs.forEach((q,i)=>{ html += `<div class="q"><span class="qnum">Question ${i+1}</span>${q}</div>`; });
     html += `</div>`;
@@ -388,6 +556,8 @@ async function checkItem(){
 
   document.getElementById('itemName').value = '';
   document.getElementById('itemPrice').value = '';
+  document.getElementById('itemMonths').value = '';
+  document.getElementById('timeframeField').classList.add('hidden');
   selectedCategory = null;
   CATEGORIES.forEach(c2 => document.getElementById('cat-'+c2.id).classList.remove('selected'));
 }
