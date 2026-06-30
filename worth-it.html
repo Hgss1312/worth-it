@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Worth It</title>
+<style>
+  :root{
+    --ink:#1c1b19;
+    --paper:#faf6ee;
+    --paper-dim:#f0ead9;
+    --line:#d8cfb8;
+    --gold:#9c7a3c;
+    --green:#3e6b4f;
+    --rust:#a8462f;
+    --muted:#7a7363;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Iowan Old Style','Palatino Linotype',Georgia,serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:560px;margin:0 auto;padding:24px 18px 80px;}
+  h1{font-size:1.8rem;margin:0 0 2px;letter-spacing:-0.01em;font-weight:600;}
+  .tagline{font-family:Georgia,serif;font-style:italic;color:var(--muted);margin:0 0 22px;font-size:0.95rem;}
+  .card{background:var(--paper-dim);border:1px solid var(--line);border-radius:4px;padding:22px 20px;margin-bottom:16px;}
+  .label{font-family:'Courier New',monospace;text-transform:uppercase;font-size:0.68rem;letter-spacing:0.07em;color:var(--muted);display:block;margin-bottom:6px;}
+  input[type=text], input[type=number]{
+    width:100%;font-family:Georgia,serif;font-size:1.02rem;padding:10px 12px;
+    border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink);
+  }
+  input:focus{outline:2px solid var(--gold);outline-offset:1px;}
+  .row{display:flex;gap:10px;}
+  .row > div{flex:1;}
+  .field{margin-bottom:14px;}
+  .hint{font-size:0.78rem;color:var(--muted);margin-top:3px;}
+  button{
+    font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:0.05em;
+    font-size:0.83rem;padding:13px 18px;border:1px solid var(--ink);
+    background:var(--ink);color:var(--paper);border-radius:3px;cursor:pointer;width:100%;
+  }
+  button:active{transform:translateY(1px);}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);}
+  .stepper{display:flex;gap:6px;margin-bottom:18px;}
+  .stepper div{flex:1;height:3px;background:var(--line);border-radius:2px;}
+  .stepper div.active{background:var(--gold);}
+  .hidden{display:none;}
+  h2.sec{font-size:1.05rem;margin:0 0 4px;font-weight:600;}
+  p.sec-sub{font-size:0.85rem;color:var(--muted);margin:0 0 16px;}
+
+  .cats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px;}
+  .cat-btn{
+    background:#fff;border:1px solid var(--line);border-radius:4px;
+    padding:12px 6px;text-align:center;cursor:pointer;font-size:0.82rem;
+  }
+  .cat-btn.selected{border-color:var(--gold);background:#fbf3df;font-weight:600;}
+  .cat-emoji{display:block;font-size:1.3rem;margin-bottom:4px;}
+
+  .summary-line{font-size:0.85rem;color:var(--muted);margin-bottom:14px;line-height:1.5;cursor:pointer;text-decoration:underline;}
+
+  .verdict{border-radius:4px;padding:24px 20px;margin-bottom:18px;border:1px solid var(--line);}
+  .verdict.go{background:#eaf1ea;border-color:#bcd3c0;}
+  .verdict.notice{background:#f5eed9;border-color:#e0cd96;}
+  .verdict.think{background:#f3e3df;border-color:#e0b3a6;}
+  .verdict-label{font-family:'Courier New',monospace;text-transform:uppercase;letter-spacing:0.1em;font-size:0.75rem;margin-bottom:6px;}
+  .verdict.go .verdict-label{color:var(--green);}
+  .verdict.notice .verdict-label{color:var(--gold);}
+  .verdict.think .verdict-label{color:var(--rust);}
+  .verdict-headline{font-size:1.5rem;font-weight:600;margin:0 0 14px;}
+  .metric{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid rgba(0,0,0,0.08);font-size:0.93rem;}
+  .metric:first-of-type{border-top:none;}
+  .metric .v{font-weight:600;}
+
+  .questions{margin-top:6px;}
+  .q{background:#fff;border:1px solid var(--line);border-left:3px solid var(--rust);border-radius:2px;padding:14px 16px;margin-bottom:10px;font-size:0.96rem;line-height:1.45;}
+  .q .qnum{font-family:'Courier New',monospace;color:var(--rust);font-size:0.72rem;display:block;margin-bottom:4px;}
+
+  .log{margin-top:22px;}
+  .log h2{font-size:0.92rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);font-family:'Courier New',monospace;font-weight:400;margin-bottom:10px;}
+  .log-item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:0.9rem;}
+  .tag{font-family:'Courier New',monospace;font-size:0.68rem;text-transform:uppercase;padding:2px 6px;border-radius:2px;}
+  .tag.go{background:#dcebe0;color:var(--green);}
+  .tag.notice{background:#f0e3bd;color:#8a6b1f;}
+  .tag.think{background:#ecd2cb;color:var(--rust);}
+
+  .reset-link{display:block;text-align:center;margin-top:24px;font-size:0.8rem;color:var(--muted);text-decoration:underline;cursor:pointer;}
+  .err{color:var(--rust);font-size:0.82rem;margin-top:8px;display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Worth It</h1>
+  <p class="tagline">A second opinion before you tap "buy."</p>
+
+  <div id="step-signup" class="card">
+    <h2 class="sec">Let's set you up</h2>
+    <p class="sec-sub">Takes two minutes. This stays on your account only.</p>
+    <div class="field">
+      <span class="label">What should I call you?</span>
+      <input type="text" id="su-name" placeholder="e.g. Sam">
+    </div>
+    <button onclick="goToStep(1)">Continue</button>
+  </div>
+
+  <div id="step-income" class="card hidden">
+    <div class="stepper"><div class="active"></div><div></div><div></div></div>
+    <h2 class="sec">Your income</h2>
+    <p class="sec-sub">So I can tell you how many minutes of work something actually costs.</p>
+    <div class="field">
+      <span class="label">Monthly take-home salary ($)</span>
+      <input type="number" id="salary" placeholder="e.g. 2400">
+    </div>
+    <div class="field">
+      <span class="label">Hours you work per week</span>
+      <input type="number" id="hours" placeholder="e.g. 38">
+    </div>
+    <button onclick="goToStep(2)">Continue</button>
+  </div>
+
+  <div id="step-expenses" class="card hidden">
+    <div class="stepper"><div class="active"></div><div class="active"></div><div></div></div>
+    <h2 class="sec">Your fixed monthly costs</h2>
+    <p class="sec-sub">Leave anything that doesn't apply to you blank — it'll count as $0.</p>
+    <div class="row">
+      <div class="field"><span class="label">Rent / mortgage</span><input type="number" id="rent" placeholder="0"></div>
+      <div class="field"><span class="label">Electric bill</span><input type="number" id="electric" placeholder="0"></div>
+    </div>
+    <div class="row">
+      <div class="field"><span class="label">Phone bill</span><input type="number" id="phone" placeholder="0"></div>
+      <div class="field"><span class="label">Car loan</span><input type="number" id="carLoan" placeholder="0"></div>
+    </div>
+    <div class="row">
+      <div class="field"><span class="label">Other loan installments</span><input type="number" id="otherLoan" placeholder="0"></div>
+      <div class="field"><span class="label">Other recurring (subs, groceries, etc.)</span><input type="number" id="otherExp" placeholder="0"></div>
+    </div>
+    <button onclick="finishOnboarding()">Finish setup</button>
+    <p class="err" id="onboard-err">Please fill in your salary and hours at least.</p>
+  </div>
+
+  <div id="dashboard" class="hidden">
+    <p class="summary-line" id="summaryLine" onclick="goToStep(1)"></p>
+
+    <div class="card">
+      <h2 class="sec">What are you thinking of buying?</h2>
+      <p class="sec-sub">Pick a category, or use "Other" for anything else.</p>
+      <div class="cats" id="catGrid"></div>
+      <div class="field">
+        <span class="label">Item / what is it</span>
+        <input type="text" id="itemName" placeholder="e.g. Tom Ford perfume">
+      </div>
+      <div class="field">
+        <span class="label">Price ($)</span>
+        <input type="number" id="itemPrice" placeholder="e.g. 120">
+      </div>
+      <button onclick="checkItem()">Should I buy it?</button>
+    </div>
+
+    <div id="result"></div>
+    <div class="log" id="logSection"></div>
+    <p class="reset-link" onclick="resetAll()">Reset all my data</p>
+  </div>
+</div>
+
+<script>
+let profile = null;
+let purchases = [];
+let selectedCategory = null;
+
+const CATEGORIES = [
+  {id:'coffee', label:'Coffee', emoji:'☕', recurring:true},
+  {id:'food', label:'Food / Dinner out', emoji:'🍽️', recurring:true},
+  {id:'subscription', label:'Subscription', emoji:'🔁', recurring:true},
+  {id:'tech', label:'Tech', emoji:'📱', recurring:false},
+  {id:'car', label:'Car', emoji:'🚗', recurring:false},
+  {id:'fashion', label:'Perfume / Fashion', emoji:'👜', recurring:false},
+  {id:'travel', label:'Travel', emoji:'✈️', recurring:false},
+  {id:'home', label:'Home', emoji:'🏠', recurring:false},
+  {id:'other', label:'Other', emoji:'🛍️', recurring:false},
+];
+
+async function init(){
+  try{
+    const p = await window.storage.get('profile', false);
+    if(p && p.value) profile = JSON.parse(p.value);
+  }catch(e){}
+  try{
+    const l = await window.storage.get('purchases', false);
+    if(l && l.value) purchases = JSON.parse(l.value);
+  }catch(e){}
+
+  buildCatGrid();
+
+  if(profile){
+    document.getElementById('step-signup').classList.add('hidden');
+    document.getElementById('step-income').classList.add('hidden');
+    document.getElementById('step-expenses').classList.add('hidden');
+    showDashboard();
+  }
+}
+
+function buildCatGrid(){
+  const grid = document.getElementById('catGrid');
+  grid.innerHTML = CATEGORIES.map(c =>
+    `<div class="cat-btn" id="cat-${c.id}" onclick="selectCategory('${c.id}')">
+      <span class="cat-emoji">${c.emoji}</span>${c.label}
+    </div>`
+  ).join('');
+}
+
+function selectCategory(id){
+  selectedCategory = id;
+  CATEGORIES.forEach(c=>{
+    document.getElementById('cat-'+c.id).classList.toggle('selected', c.id===id);
+  });
+}
+
+function goToStep(n){
+  document.getElementById('step-signup').classList.add('hidden');
+  document.getElementById('step-income').classList.add('hidden');
+  document.getElementById('step-expenses').classList.add('hidden');
+  document.getElementById('dashboard').classList.add('hidden');
+  if(n===1){
+    document.getElementById('step-income').classList.remove('hidden');
+    if(profile){
+      document.getElementById('salary').value = profile.salary;
+      document.getElementById('hours').value = profile.hours;
+    }
+  }
+  if(n===2){
+    document.getElementById('step-expenses').classList.remove('hidden');
+    if(profile){
+      document.getElementById('rent').value = profile.rent;
+      document.getElementById('electric').value = profile.electric;
+      document.getElementById('phone').value = profile.phone;
+      document.getElementById('carLoan').value = profile.carLoan;
+      document.getElementById('otherLoan').value = profile.otherLoan;
+      document.getElementById('otherExp').value = profile.otherExp;
+    }
+  }
+}
+
+async function finishOnboarding(){
+  const salary = parseFloat(document.getElementById('salary').value);
+  const hours = parseFloat(document.getElementById('hours').value);
+  if(!salary || !hours){
+    document.getElementById('onboard-err').style.display = 'block';
+    goToStep(1);
+    return;
+  }
+  const rent = parseFloat(document.getElementById('rent').value) || 0;
+  const electric = parseFloat(document.getElementById('electric').value) || 0;
+  const phone = parseFloat(document.getElementById('phone').value) || 0;
+  const carLoan = parseFloat(document.getElementById('carLoan').value) || 0;
+  const otherLoan = parseFloat(document.getElementById('otherLoan').value) || 0;
+  const otherExp = parseFloat(document.getElementById('otherExp').value) || 0;
+  const name = (document.getElementById('su-name').value || '').trim() || 'there';
+
+  profile = {name, salary, hours, rent, electric, phone, carLoan, otherLoan, otherExp};
+  try{
+    await window.storage.set('profile', JSON.stringify(profile), false);
+  }catch(e){ console.error(e); }
+  showDashboard();
+}
+
+function fixedCosts(){
+  return profile.rent + profile.electric + profile.phone + profile.carLoan + profile.otherLoan + profile.otherExp;
+}
+function leftoverBudget(){
+  return Math.max(profile.salary - fixedCosts(), 0);
+}
+function hourlyWage(){
+  return (profile.salary * 12) / 52 / profile.hours;
+}
+
+function showDashboard(){
+  document.getElementById('dashboard').classList.remove('hidden');
+  const leftover = leftoverBudget();
+  document.getElementById('summaryLine').textContent =
+    `Hi ${profile.name} — after bills you have about $${leftover.toFixed(0)}/mo free, and you earn roughly $${hourlyWage().toFixed(2)}/hr. Tap to edit your numbers.`;
+  renderLog();
+}
+
+function monthKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth()}`;
+}
+
+function countThisMonth(categoryId){
+  const mk = monthKey();
+  return purchases.filter(p => p.category===categoryId && p.monthKey===mk).length;
+}
+
+function categoryThresholds(cat){
+  if(cat.recurring){
+    return {noticeAt: 1.5, thinkAt: 4};
+  }
+  return {noticeAt: 5, thinkAt: 15};
+}
+
+function classify(price, leftover, cat){
+  const pct = (price/leftover)*100;
+  const t = categoryThresholds(cat);
+  const priorCount = countThisMonth(cat.id);
+
+  if(cat.recurring && priorCount >= 4){
+    return {verdict:'think', pct, reason:'frequency'};
+  }
+  if(pct >= t.thinkAt) return {verdict:'think', pct, reason:'amount'};
+  if(pct >= t.noticeAt) return {verdict:'notice', pct, reason:'amount'};
+  return {verdict:'go', pct, reason:'amount'};
+}
+
+function formatMinutes(m){
+  const hrs = Math.floor(m/60);
+  const mins = Math.round(m%60);
+  if(hrs > 0) return `${hrs}h ${mins}m`;
+  return `${mins} min`;
+}
+
+function ordinal(n){
+  if(n===1) return 'st'; if(n===2) return 'nd'; if(n===3) return 'rd'; return 'th';
+}
+
+function buildQuestions(name, price, pct, minutesWorked, cat, priorCount){
+  const timeStr = formatMinutes(minutesWorked);
+  const qs = [
+    `That's <strong>${pct.toFixed(0)}%</strong> of this month's free budget in one purchase. What would you have to skip or delay to cover it?`,
+    `You'll have worked roughly <strong>${timeStr}</strong> to pay for this. Looking back at this week, was it worth that trade?`,
+  ];
+  if(cat.recurring && priorCount >= 4){
+    qs[0] = `This is your <strong>${priorCount+1}${ordinal(priorCount+1)}</strong> "${cat.label.toLowerCase()}" purchase this month. Individually small, but it's adding up — what's the running total telling you?`;
+  }
+  qs.push(`If a friend told you they were about to spend $${price} on this, what's the one question you'd ask them first?`);
+  return qs;
+}
+
+async function checkItem(){
+  if(!selectedCategory){
+    alert('Pick a category first.');
+    return;
+  }
+  const cat = CATEGORIES.find(c=>c.id===selectedCategory);
+  const name = document.getElementById('itemName').value.trim() || cat.label;
+  const price = parseFloat(document.getElementById('itemPrice').value);
+  if(!price || price <= 0){
+    alert('Enter a price greater than 0.');
+    return;
+  }
+
+  const leftover = leftoverBudget();
+  const wage = hourlyWage();
+  const minutesWorked = (price/wage) * 60;
+  const priorCount = countThisMonth(cat.id);
+  const c = classify(price, leftover, cat);
+
+  let label, headline;
+  if(c.verdict==='go'){ label='go ahead'; headline = `Buy it — no need to overthink this one.`; }
+  else if(c.verdict==='notice'){ label='worth noticing'; headline = `Fine to buy — just notice the spend.`; }
+  else { label='think twice'; headline = `Pause before buying this.`; }
+
+  let html = `<div class="verdict ${c.verdict}">
+    <div class="verdict-label">${label}</div>
+    <div class="verdict-headline">${headline}</div>
+    <div class="metric"><span>Item</span><span class="v">${name} — $${price.toFixed(2)}</span></div>
+    <div class="metric"><span>Time worked to afford it</span><span class="v">${formatMinutes(minutesWorked)}</span></div>
+    <div class="metric"><span>Share of this month's free budget</span><span class="v">${c.pct.toFixed(1)}%</span></div>
+    ${cat.recurring ? `<div class="metric"><span>${cat.label} purchases this month</span><span class="v">${priorCount+1}</span></div>` : ''}
+  </div>`;
+
+  if(c.verdict==='think'){
+    const qs = buildQuestions(name, price, c.pct, minutesWorked, cat, priorCount);
+    html += `<div class="questions">`;
+    qs.forEach((q,i)=>{ html += `<div class="q"><span class="qnum">Question ${i+1}</span>${q}</div>`; });
+    html += `</div>`;
+  }
+
+  document.getElementById('result').innerHTML = html;
+
+  purchases.unshift({name, price, category:cat.id, categoryLabel:cat.label, verdict:c.verdict, monthKey:monthKey(), date:new Date().toLocaleDateString()});
+  purchases = purchases.slice(0, 30);
+  try{
+    await window.storage.set('purchases', JSON.stringify(purchases), false);
+  }catch(e){ console.error(e); }
+  renderLog();
+
+  document.getElementById('itemName').value = '';
+  document.getElementById('itemPrice').value = '';
+  selectedCategory = null;
+  CATEGORIES.forEach(c2 => document.getElementById('cat-'+c2.id).classList.remove('selected'));
+}
+
+function renderLog(){
+  const el = document.getElementById('logSection');
+  if(!purchases.length){ el.innerHTML = ''; return; }
+  let html = `<h2>Recent checks</h2>`;
+  purchases.slice(0,10).forEach(p=>{
+    html += `<div class="log-item">
+      <span>${p.name} — $${p.price.toFixed(2)} <span style="color:var(--muted);font-size:0.8rem;">(${p.categoryLabel})</span></span>
+      <span class="tag ${p.verdict}">${p.verdict==='go'?'go':p.verdict==='notice'?'notice':'think twice'}</span>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+async function resetAll(){
+  if(!confirm('Clear your profile and purchase history? This cannot be undone.')) return;
+  try{
+    await window.storage.delete('profile', false);
+    await window.storage.delete('purchases', false);
+  }catch(e){}
+  profile = null;
+  purchases = [];
+  document.getElementById('result').innerHTML = '';
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('step-signup').classList.remove('hidden');
+  document.getElementById('su-name').value = '';
+}
+
+init();
+</script>
+</body>
+</html>
